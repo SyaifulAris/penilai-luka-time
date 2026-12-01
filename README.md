@@ -15,24 +15,27 @@ App telefon untuk menilai luka mengikut kerangka **TIME** (Tissue, Infection/Inf
 - **Cadangan balutan:** cuci, balutan primer, balutan sekunder dan kekerapan. Hanya produk yang ditanda dalam *Stok balutan wad* dicadangkan. Stok asal: Normal Saline, alginate, Bactigras, kasa. Kekerapan asal: EOD.
 - **Catatan klinikal** sedia untuk disalin ke nota jururawat.
 
-## Dua mod penilaian
+## Cara menilai luka
 
-| Mod | Perlu internet? | Cara |
-|---|---|---|
-| **Penilaian manual** | Tidak (berfungsi offline) | Isi peratus tisu, eksudat, kulit sekitar dan pinggir luka. App mengira cadangan mengikut peraturan TIME. |
-| **Analisis gambar (AI)** | Ya | Ambil atau pilih gambar luka. Claude (Anthropic) menilai gambar bersama butiran pesakit. |
+**Tiada kunci API diperlukan.** Analisis gambar dan penilaian manual berfungsi offline dan percuma.
 
-### Menyediakan analisis gambar AI di telefon
+| Mod | Internet? | Kunci API? | Cara |
+|---|---|---|---|
+| **Analisis gambar (warna, dalam peranti)** | Tidak | Tidak | Ambil gambar, lukis sempadan luka dengan jari. App mengira peratus granulasi, slough, nekrotik dan epitelium daripada warna piksel, dan menunjukkan peta tisu. Eksudat, kulit sekitar dan pinggir luka dinilai di sisi katil. |
+| **Penilaian manual** | Tidak | Tidak | Isi sendiri peratus tisu, eksudat, kulit sekitar dan pinggir luka. |
+| **AI Claude (pilihan)** | Ya | Ya | Jika kunci API disimpan dan ada internet, Claude menilai gambar bersama butiran pesakit. |
 
-Analisis gambar memerlukan **kunci API Anthropic** sendiri:
+Analisis warna adalah **anggaran**, bukan diagnosis. Cahaya, bayang, darah, ubat sapuan (contohnya povidone iodine) dan kulit gelap di dalam garisan boleh mengelirukan. Sentiasa sahkan dengan mata, dan guna **Ubah dapatan & kira semula** untuk membetulkan peratus.
 
-1. Daftar di https://console.anthropic.com, tambah kredit, dan cipta kunci API (bermula `sk-ant-`).
-2. Dalam app, buka **Tetapan AI (kunci API)**, tampal kunci, pilih model, tekan **Simpan**.
-3. Kos setiap analisis dikenakan pada akaun API tersebut.
+### AI Claude (pilihan)
 
-Kunci disimpan dalam pelayar telefon itu sahaja dan dihantar terus ke Anthropic. Jangan simpan kunci pada telefon yang dikongsi.
+Untuk analisis yang lebih terperinci, kunci API Anthropic boleh ditambah:
 
-Jika app dibuka dalam Claude (claude.ai), analisis gambar menggunakan akaun Claude pengguna dan tidak memerlukan kunci API.
+1. Daftar di https://platform.claude.com, beli kredit, kemudian Settings → API keys → Create key (kunci bermula `sk-ant-`).
+2. Dalam app, buka **AI Claude (pilihan, perlu kunci API)**, tampal kunci, tekan **Simpan**.
+3. Kos setiap analisis dikenakan pada akaun API tersebut. Tanpa internet, app kembali kepada analisis warna secara automatik.
+
+Kunci disimpan dalam pelayar telefon itu sahaja dan dihantar terus ke Anthropic. Jika app dibuka dalam Claude (claude.ai), AI Claude menggunakan akaun Claude pengguna tanpa kunci API.
 
 ## Cara pasang di telefon
 
@@ -51,7 +54,7 @@ Buka app sekali semasa ada internet. Selepas itu app akan dibuka walaupun tanpa 
 - Jangan masukkan nama, nombor IC atau muka pesakit.
 - Penilaian dan butiran pesakit **tidak disimpan**. Senarai *Penilaian sesi ini* hilang bila app ditutup.
 - Hanya senarai stok balutan, kekerapan wad, model dan kunci API disimpan dalam peranti.
-- Gambar hanya dihantar ke Anthropic bila anda tekan **Analisis luka**.
+- Analisis warna dibuat sepenuhnya dalam telefon. Gambar hanya dihantar ke Anthropic bila AI Claude digunakan.
 
 ## Untuk pembangun
 

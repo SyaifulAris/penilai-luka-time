@@ -1,5 +1,5 @@
 /* Penilai Luka TIME: offline cache. Bump VERSION on every release so phones pick up the update. */
-const VERSION = "penilai-luka-v2.0";
+const VERSION = "penilai-luka-v2.1";
 const ASSETS = [
   "./",
   "./index.html",

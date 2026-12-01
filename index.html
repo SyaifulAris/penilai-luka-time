@@ -55,6 +55,11 @@ h3{font-size:16px;font-weight:700}
 .thumbs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .thumbs:not(:empty){margin-top:14px}
 .thumbs img{width:96px;height:96px;object-fit:cover;border-radius:10px}
+.trace{margin-top:14px}
+.trace canvas{display:block;width:100%;touch-action:none;border-radius:12px;cursor:crosshair;background:var(--panel)}
+.map{margin:16px 0 0}
+.map img{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:12px;background:var(--panel)}
+.map figcaption{font-size:13.5px;color:var(--mute);margin-top:6px}
 .f{display:grid;gap:6px;font-weight:700}
 input[type=text],input[type=number],input[type=password],select,textarea{font:16px "Atkinson Hyperlegible",system-ui,sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -153,7 +158,7 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
 <main class="wrap">
   <section class="input" aria-label="Maklumat luka">
     <div class="seg" role="tablist" aria-label="Mod penilaian">
-      <button id="mAi" class="on" role="tab" aria-selected="true">Analisis gambar (AI)</button>
+      <button id="mAi" class="on" role="tab" aria-selected="true">Analisis gambar</button>
       <button id="mMan" role="tab" aria-selected="false">Penilaian manual</button>
     </div>
     <p id="aiNote" class="note" hidden></p>
@@ -166,6 +171,11 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
         <div id="thumbs" class="thumbs"></div>
       </label>
       <label class="ghost cam"><input type="file" id="cam" accept="image/*" capture="environment" hidden>Ambil gambar dengan kamera</label>
+      <div id="traceBox" class="trace" hidden>
+        <p class="note" id="traceHint">Lukis garisan di sekeliling tepi luka dengan jari. Hanya kawasan dalam garisan dinilai.</p>
+        <canvas id="trace" aria-label="Gambar luka: lukis sempadan luka"></canvas>
+        <div class="row"><button class="ghost" id="retrace">Lukis semula</button><button class="ghost" id="fullImg">Guna seluruh gambar</button></div>
+      </div>
     </div>
 
     <h2>Butiran pesakit</h2>
@@ -186,10 +196,10 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
     </div>
     <fieldset><legend>Tanda di sisi katil (tidak nampak dalam gambar)</legend><div class="chips" id="signs"></div></fieldset>
 
-    <div id="manBox" hidden>
+    <div id="findBox">
       <h2>Dapatan luka</h2>
-      <div id="tis"></div>
-      <p class="sum" id="tisSum"></p>
+      <p class="note" id="findNote" hidden>Peratus tisu dianggar daripada gambar. Nilai eksudat, kulit sekitar dan pinggir luka di sisi katil.</p>
+      <div id="tisBox" hidden><div id="tis"></div><p class="sum" id="tisSum"></p></div>
       <div class="grid2">
         <label class="f">Eksudat<select id="exu"></select></label>
         <label class="f">Kulit sekitar<select id="peri"></select></label>
@@ -202,8 +212,8 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
     <label class="f" style="margin-top:16px">Kekerapan standard wad<select id="freq"></select></label>
 
     <details class="set" id="aiSet" hidden>
-      <summary>Tetapan AI (kunci API)</summary>
-      <p class="note">Analisis gambar dalam app telefon memerlukan internet dan kunci API Anthropic anda sendiri (dari console.anthropic.com). Kos dikenakan pada akaun API tersebut. Kunci disimpan dalam peranti ini sahaja; jangan simpan pada telefon yang dikongsi.</p>
+      <summary>AI Claude (pilihan, perlu kunci API)</summary>
+      <p class="note">Tidak wajib. Tanpa kunci, app menilai warna tisu dalam peranti secara offline. Dengan kunci API Anthropic (dari platform.claude.com, berbayar), gambar dianalisis oleh Claude bila ada internet. Kunci disimpan dalam peranti ini sahaja; jangan simpan pada telefon yang dikongsi.</p>
       <label class="f">Kunci API<input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
       <label class="f">Model<select id="model"></select></label>
       <div class="row"><button class="ghost" id="saveKey">Simpan</button><button class="ghost" id="clearKey">Padam kunci</button></div>
@@ -214,7 +224,7 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
       <button id="go" class="primary">Analisis luka</button>
       <button id="stop" class="ghost" hidden>Henti</button>
     </div>
-    <p class="note">Jangan masukkan nama, nombor IC atau muka pesakit. Gambar dihantar kepada Claude (Anthropic) untuk dianalisis dan tidak disimpan oleh app ini. Penilaian manual berfungsi tanpa internet.</p>
+    <p class="note">Jangan masukkan nama, nombor IC atau muka pesakit. Analisis warna dibuat dalam peranti; gambar hanya dihantar kepada Claude (Anthropic) bila AI Claude digunakan. App ini tidak menyimpan gambar atau butiran pesakit.</p>
   </section>
 
   <section class="out" aria-live="polite" aria-label="Keputusan">
@@ -225,7 +235,7 @@ legend{font-weight:700;margin-bottom:8px;padding:0}
 </main>
 
 <footer class="band foot">
-  <p>Alat sokongan keputusan sahaja, bukan pengganti penilaian klinikal. Ikut protokol penjagaan luka hospital dan rujuk doktor atau pasukan luka bila ada tanda bahaya. TIME: Tissue, Infection/Inflammation, Moisture, Edge. Versi 2.0.</p>
+  <p>Alat sokongan keputusan sahaja, bukan pengganti penilaian klinikal. Ikut protokol penjagaan luka hospital dan rujuk doktor atau pasukan luka bila ada tanda bahaya. TIME: Tissue, Infection/Inflammation, Moisture, Edge. Versi 2.1.</p>
 </footer>
 
 <script>
@@ -452,7 +462,7 @@ function noteText(r,c){
     `Rawat punca: ${r.cause_care.map(noDot).join("; ")}.`,
     `Pelan: ${noDot(D.cleanse)}. Primer: ${noDot(D.primary)}. Sekunder: ${noDot(D.secondary)}. Kekerapan: ${noDot(D.frequency)}.`,
     r.red_flags.length?`Tanda bahaya: ${r.red_flags.map(noDot).join("; ")}.`:"",
-    `Sumber: ${r.source==="ai"?"analisis gambar AI, perlu disahkan secara klinikal":"penilaian manual"}.`].filter(Boolean).join("\n");
+    `Sumber: ${{ai:"analisis gambar AI, perlu disahkan secara klinikal",colour:"anggaran warna gambar dalam peranti, perlu disahkan secara klinikal"}[r.source]||"penilaian manual"}.`].filter(Boolean).join("\n");
 }
 
 let shown=null;
@@ -464,9 +474,10 @@ function render(r,c,label){
   const row=(L,name,o,extra)=>`<article class="trow"><div class="L" aria-hidden="true">${L}</div><div><h3>${name}${extra||""}</h3><p>${esc(o.finding)}</p><p class="act"><b>Tindakan:</b> ${esc(o.action)}</p></div></article>`;
   const lv=r.infection.level,D=r.dressing;
   $("result").innerHTML=`
-  <div class="rhead"><div><p class="tag">${esc(label)}</p><h2>Dasar luka</h2></div>${r.source==="ai"&&r.confidence?`<p class="conf">Keyakinan AI: <b>${esc(r.confidence)}</b></p>`:""}</div>
+  <div class="rhead"><div><p class="tag">${esc(label)}</p><h2>Dasar luka</h2></div>${r.source!=="manual"&&r.confidence?`<p class="conf">Keyakinan ${r.source==="ai"?"AI":"anggaran"}: <b>${esc(r.confidence)}</b></p>`:""}</div>
   ${pl?`<p class="pt"><b>Pesakit:</b> ${esc(pl)}</p>`:""}
-  ${r.image_quality?`<p class="qual">Kualiti gambar: ${esc(r.image_quality)}</p>`:""}
+  ${r.map?`<figure class="map"><img src="${esc(r.map)}" alt="${r.source==="colour"?"Peta tisu berwarna di atas gambar luka":"Gambar luka yang dianalisis"}"><figcaption>${esc(r.mapCap||"")}</figcaption></figure>`:""}
+  ${r.image_quality?`<p class="qual">${r.source==="ai"?"Kualiti gambar: ":""}${esc(r.image_quality)}</p>`:""}
   <div class="tbar" role="img" aria-label="${TIS.map(([k,n])=>n+" "+t[k]+"%").join(", ")}">${bar}</div>
   <ul class="legend">${leg}</ul>
   ${r.red_flags.length?`<div class="flags"><b>Tanda bahaya, rujuk segera</b><ul>${r.red_flags.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
@@ -490,7 +501,7 @@ function render(r,c,label){
   </section>
   ${r.caveats?`<p class="cav">${esc(r.caveats)}</p>`:""}
   <section class="noteBox"><div class="nh"><h2>Catatan klinikal</h2><button class="ghost" id="copy">Salin</button></div><textarea id="note" rows="11" aria-label="Catatan klinikal"></textarea></section>
-  <div class="after">${r.source==="ai"?`<button class="ghost" id="edit">Ubah dapatan &amp; kira semula</button>`:""}</div>`;
+  <div class="after">${r.source!=="manual"?`<button class="ghost" id="edit">Ubah dapatan &amp; kira semula</button>`:""}</div>`;
   $("note").value=noteText(r,c);
 }
 
@@ -501,7 +512,7 @@ const hist=[];
 function remember(r,c,label,thumb){
   hist.unshift({r,c,label,thumb,time:new Date().toLocaleTimeString("ms-MY",{hour:"2-digit",minute:"2-digit"})});
   $("hist").hidden=false;
-  $("histRow").innerHTML=hist.map((h,i)=>`<button class="hb" data-i="${i}">${h.thumb?`<img src="${h.thumb}" alt="">`:`<span class="ph">M</span>`}<span>${esc(h.time)}${h.c.loc?" · "+esc(h.c.loc):""}<br>${h.r.source==="ai"?"AI":"Manual"} · ${esc(INF[h.r.infection.level])}</span></button>`).join("");
+  $("histRow").innerHTML=hist.map((h,i)=>`<button class="hb" data-i="${i}">${h.thumb?`<img src="${esc(h.thumb)}" alt="">`:`<span class="ph">M</span>`}<span>${esc(h.time)}${h.c.loc?" · "+esc(h.c.loc):""}<br>${{ai:"AI",colour:"Warna"}[h.r.source]||"Manual"} · ${esc(INF[h.r.infection.level])}</span></button>`).join("");
 }
 $("histRow").addEventListener("click",e=>{const b=e.target.closest(".hb");if(!b)return;const h=hist[+b.dataset.i];if(h)render(h.r,h.c,h.label);});
 
@@ -516,7 +527,7 @@ $("result").addEventListener("click",async e=>{
     const r=shown.r;
     TIS.forEach(([k])=>$("t_"+k).value=r.tissue[k]);sliderSum();
     $("exu").value=r.moisture.exudate;$("peri").value=r.moisture.periwound;$("edge").value=r.edge.status;
-    setMode("man");$("manBox").scrollIntoView({behavior:"smooth",block:"start"});
+    setMode("man");$("findBox").scrollIntoView({behavior:"smooth",block:"start"});
   }
 });
 
@@ -530,6 +541,91 @@ function setFiles(list){
   thumbURLs=files.map(f=>URL.createObjectURL(f));
   $("thumbs").innerHTML=thumbURLs.map(u=>`<img src="${u}" alt="Gambar luka dipilih">`).join("");
   status(all.length>files.length?`Hanya ${maxImg} gambar digunakan setiap analisis.`:"");
+  loadWork(files[0]);
+}
+function loadImg(file){
+  return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej({code:"image_rejected"})};im.src=u;});
+}
+
+/* On-device colour analysis: trace the wound border, classify pixels by colour */
+let work=null,poly=null,useAll=false,drawing=false;
+const tc=$("trace");
+async function loadWork(file){
+  try{
+    const im=await loadImg(file);
+    const s=Math.min(1,480/Math.max(im.naturalWidth,im.naturalHeight));
+    const w=Math.max(1,Math.round(im.naturalWidth*s)),h=Math.max(1,Math.round(im.naturalHeight*s));
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+    const x=cv.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+    work={w,h,img:cv,data:x.getImageData(0,0,w,h).data};
+  }catch(e){work=null;status("Gambar tidak dapat dibaca. Cuba gambar JPG atau PNG.","warn");}
+  poly=null;useAll=false;$("traceHint").textContent="Lukis garisan di sekeliling tepi luka dengan jari. Hanya kawasan dalam garisan dinilai.";
+  updateEngineUI();drawTrace();
+}
+function drawTrace(){
+  if(!work||$("traceBox").hidden)return;
+  const W=tc.parentElement.clientWidth||320,H=Math.round(work.h*W/work.w),dpr=Math.min(2,window.devicePixelRatio||1);
+  tc.width=Math.round(W*dpr);tc.height=Math.round(H*dpr);tc.style.height=H+"px";
+  const x=tc.getContext("2d");
+  x.setTransform(tc.width/work.w,0,0,tc.height/work.h,0,0);
+  x.drawImage(work.img,0,0);
+  const lw=3*work.w/W;
+  if(useAll){x.lineWidth=lw*2;x.strokeStyle="#fff";x.strokeRect(lw,lw,work.w-2*lw,work.h-2*lw);}
+  if(poly&&poly.length>1){
+    x.beginPath();poly.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));
+    if(!drawing){x.closePath();x.fillStyle="rgba(255,255,255,.18)";x.fill();}
+    x.lineJoin="round";x.lineWidth=lw*2;x.strokeStyle="#fff";x.stroke();
+    x.lineWidth=lw;x.strokeStyle="#0c5c61";x.stroke();
+  }
+}
+const ptOf=e=>{const r=tc.getBoundingClientRect();return [(e.clientX-r.left)/r.width*work.w,(e.clientY-r.top)/r.height*work.h];};
+tc.addEventListener("pointerdown",e=>{if(!work)return;e.preventDefault();drawing=true;useAll=false;poly=[ptOf(e)];try{tc.setPointerCapture(e.pointerId)}catch(err){}drawTrace();});
+tc.addEventListener("pointermove",e=>{if(!drawing)return;const p=ptOf(e),q=poly[poly.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>work.w/160){poly.push(p);drawTrace();}});
+const endTrace=()=>{
+  if(!drawing)return;drawing=false;
+  if(poly.length<6){poly=null;$("traceHint").textContent="Garisan terlalu pendek. Lukis mengelilingi seluruh tepi luka.";}
+  else $("traceHint").textContent="Sempadan luka ditanda. Nilai dapatan di bawah, kemudian tekan Analisis luka.";
+  drawTrace();
+};
+tc.addEventListener("pointerup",endTrace);tc.addEventListener("pointercancel",endTrace);
+$("retrace").addEventListener("click",()=>{poly=null;useAll=false;$("traceHint").textContent="Lukis garisan di sekeliling tepi luka dengan jari. Hanya kawasan dalam garisan dinilai.";drawTrace();});
+$("fullImg").addEventListener("click",()=>{poly=null;useAll=true;$("traceHint").textContent="Seluruh gambar akan dinilai. Pastikan gambar dipotong rapat pada luka.";drawTrace();});
+if(window.ResizeObserver){const traceRO=new ResizeObserver(()=>{if(!drawing)drawTrace()});traceRO.observe($("traceBox"));}
+
+const TCOL={granulation:[199,52,63],slough:[217,165,32],necrotic:[30,22,20],epithelial:[236,159,174]};
+function classify(r,g,b){
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,v=mx/255,s=mx?d/mx:0;
+  let h=0;
+  if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;}
+  if(v<0.22||(v<0.35&&s<0.45))return "necrotic";
+  if(s<0.12)return null;
+  if(h<15||h>=330){if(s>=0.4)return "granulation";if(v>=0.55)return "epithelial";return null;}
+  if(h<33)return v<0.4?"necrotic":null;
+  if(h<70){if(v<0.4)return "necrotic";if(s>=0.18)return "slough";return null;}
+  return null;
+}
+function colourAnalyse(){
+  const {w,h,data,img}=work;
+  const m=document.createElement("canvas");m.width=w;m.height=h;
+  const mc=m.getContext("2d",{willReadFrequently:true});
+  if(useAll)mc.fillRect(0,0,w,h);
+  else{mc.beginPath();poly.forEach(([x,y],i)=>i?mc.lineTo(x,y):mc.moveTo(x,y));mc.closePath();mc.fill();}
+  const mask=mc.getImageData(0,0,w,h).data;
+  const out=document.createElement("canvas");out.width=w;out.height=h;
+  const oc=out.getContext("2d");oc.drawImage(img,0,0);
+  const od=oc.getImageData(0,0,w,h),o=od.data;
+  const n={granulation:0,slough:0,necrotic:0,epithelial:0};let total=0,known=0;
+  for(let i=0;i<w*h;i++){
+    const p=i*4;
+    if(mask[p+3]<128){o[p]=o[p]*0.45;o[p+1]=o[p+1]*0.45;o[p+2]=o[p+2]*0.45;continue;}
+    total++;
+    const k=classify(data[p],data[p+1],data[p+2]);
+    if(!k)continue;
+    known++;n[k]++;
+    const c=TCOL[k];o[p]=o[p]*0.35+c[0]*0.65;o[p+1]=o[p+1]*0.35+c[1]*0.65;o[p+2]=o[p+2]*0.35+c[2]*0.65;
+  }
+  oc.putImageData(od,0,0);
+  return {n,total,known,cov:total?Math.round(known*100/total):0,url:out.toDataURL("image/jpeg",0.82)};
 }
 $("file").addEventListener("change",e=>setFiles(e.target.files));
 $("cam").addEventListener("change",e=>setFiles(e.target.files));
@@ -540,11 +636,10 @@ drop.addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer&&e.dataTra
 
 /* Anthropic API (installed phone app) */
 async function toB64(file){
-  let bmp;
-  try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"});}catch(e){throw {code:"image_rejected"};}
-  const s=Math.min(1,1568/Math.max(bmp.width,bmp.height));
-  const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);
-  cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+  const im=await loadImg(file);
+  const s=Math.min(1,1568/Math.max(im.naturalWidth,im.naturalHeight));
+  const cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(im.naturalWidth*s));cv.height=Math.max(1,Math.round(im.naturalHeight*s));
+  cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
   const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85));
   if(!blob)throw {code:"image_rejected"};
   const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(blob);});
@@ -577,18 +672,34 @@ function setMode(m){
   mode=m;
   $("mAi").classList.toggle("on",m==="ai");$("mMan").classList.toggle("on",m==="man");
   $("mAi").setAttribute("aria-selected",m==="ai");$("mMan").setAttribute("aria-selected",m==="man");
-  $("aiBox").hidden=m!=="ai";$("manBox").hidden=m!=="man";
+  $("aiBox").hidden=m!=="ai";
   $("go").textContent=m==="ai"?"Analisis luka":"Kira cadangan";
+  updateEngineUI();
 }
-$("mAi").addEventListener("click",()=>{if(aiState!=="off")setMode("ai")});
+$("mAi").addEventListener("click",()=>setMode("ai"));
 $("mMan").addEventListener("click",()=>setMode("man"));
-function disableAI(msg){aiState="off";$("mAi").disabled=true;setAINote(msg);setMode("man");}
+/* Which engine reads the photo: Claude (in Claude, or with an API key and internet), else on-device colour analysis */
+function engine(){
+  if(provider==="claude"&&aiState==="ok")return "claude";
+  if(provider==="api"&&ls.get(K_API)&&navigator.onLine)return "api";
+  return "colour";
+}
+function updateEngineUI(){
+  const e=engine(),col=e==="colour",ai=mode==="ai";
+  $("traceBox").hidden=!(ai&&col&&work);
+  $("thumbs").hidden=ai&&col&&!!work;
+  $("findBox").hidden=ai&&!col;
+  $("tisBox").hidden=ai;
+  $("findNote").hidden=!(ai&&col);
+  if(!ai)setAINote("");
+  else if(col)setAINote("Analisis warna tisu dalam peranti: offline, percuma, tanpa kunci API."+(provider==="api"&&ls.get(K_API)&&!navigator.onLine?" (Tiada internet, jadi AI Claude tidak digunakan.)":""));
+  else setAINote("Analisis gambar oleh AI Claude"+(e==="api"?" menggunakan kunci API anda":"")+".");
+  drawTrace();
+}
+function disableAI(){aiState="off";updateEngineUI();}
 function refreshAI(){
-  if(provider!=="api")return;
-  if(!navigator.onLine)setAINote("Tiada internet. Analisis gambar AI tidak tersedia; penilaian manual berfungsi offline.");
-  else if(!ls.get(K_API))setAINote("Untuk analisis gambar AI, masukkan kunci API dalam Tetapan AI di bawah. Penilaian manual berfungsi tanpa kunci dan tanpa internet.");
-  else setAINote("");
-  $("apiKey").placeholder=ls.get(K_API)?"Kunci disimpan (taip untuk tukar)":"sk-ant-…";
+  if(provider==="api")$("apiKey").placeholder=ls.get(K_API)?"Kunci disimpan (taip untuk tukar)":"sk-ant-…";
+  updateEngineUI();
 }
 $("saveKey").addEventListener("click",()=>{
   const v=$("apiKey").value.trim();
@@ -606,21 +717,35 @@ async function analyse(){
   const c=ctx();
   if(mode==="man"){const r=rules(c,manFind());render(r,c,"Penilaian manual"+(c.loc?" · "+c.loc:""));remember(r,c,"Penilaian manual",null);status("");if(narrow())$("result").scrollIntoView({behavior:"smooth"});return;}
   if(aiState==="loading"){status("Sedang menyambung. Cuba sebentar lagi.");return;}
-  if(provider==="api"){
-    if(!navigator.onLine){status("Tiada internet. Guna penilaian manual, atau cuba lagi bila ada sambungan.","warn");return;}
-    if(!ls.get(K_API)){status("Masukkan kunci API Anthropic dalam Tetapan AI dahulu.","warn");$("aiSet").open=true;$("aiSet").scrollIntoView({behavior:"smooth",block:"center"});return;}
-  }
   if(!files.length){status("Pilih atau ambil sekurang-kurangnya satu gambar luka dahulu.","warn");return;}
+  if(engine()==="colour"){
+    if(!work){status("Gambar tidak dapat dibaca. Cuba gambar lain.","warn");return;}
+    if(!useAll&&!(poly&&poly.length>5)){status("Lukis sempadan luka pada gambar dahulu, atau tekan Guna seluruh gambar.","warn");$("traceBox").scrollIntoView({behavior:"smooth",block:"center"});return;}
+    const a=colourAnalyse();
+    if(a.total<150){status("Kawasan yang dilukis terlalu kecil. Lukis semula sempadan luka.","warn");return;}
+    if(a.known<a.total*0.15){status("Warna dalam sempadan tidak dapat dikenal pasti sebagai tisu luka. Semak cahaya atau lukis semula, atau guna Penilaian manual.","warn");return;}
+    const r=rules(c,{...a.n,exudate:$("exu").value,periwound:$("peri").value,edge:$("edge").value});
+    r.source="colour";r.map=a.url;
+    r.mapCap="Peta tisu: merah granulasi, kuning slough, hitam nekrotik, merah jambu epitelium. Bahagian tanpa warna tidak dikelaskan.";
+    r.image_quality=`${a.cov}% piksel dalam sempadan dapat dikelaskan mengikut warna.`;
+    r.confidence=a.cov>=75?"sederhana":a.cov>=50?"rendah":"sangat rendah";
+    r.caveats="Anggaran berdasarkan warna piksel, bukan diagnosis. Cahaya, bayang, darah, ubat sapuan (contohnya povidone iodine) dan kulit gelap dalam garisan boleh mengelirukan. Sahkan dengan mata dan betulkan dengan Ubah dapatan jika perlu.";
+    const label="Analisis warna gambar (dalam peranti)"+(c.loc?" · "+c.loc:"");
+    status("");render(r,c,label);remember(r,c,label,a.url);
+    if(narrow())$("result").scrollIntoView({behavior:"smooth"});
+    return;
+  }
   ctl=new AbortController();
   $("go").disabled=true;$("stop").hidden=false;
   status("Menganalisis gambar luka… biasanya 20 hingga 60 saat.","busy");
   if(narrow())$("status").scrollIntoView({behavior:"smooth"});
   const thumb=thumbURLs[0];
   try{
-    const raw=provider==="claude"
+    const raw=engine()==="claude"
       ?await sample.json(prompt(c),{images:files,signal:ctl.signal,onText:({text})=>status(`Menyediakan laporan TIME… (${text.length} aksara)`,"busy")})
       :await callAPI(prompt(c),files,ctl.signal);
     const r=fromAI(raw,c);
+    r.map=thumb;r.mapCap="Gambar yang dianalisis.";
     if(!r.is_wound){status(r.caveats||"Gambar tidak dapat dinilai sebagai luka. Cuba gambar lain.","warn");return;}
     status("");
     const label="Analisis gambar AI"+(c.loc?" · "+c.loc:"");
@@ -628,7 +753,7 @@ async function analyse(){
   }catch(e){
     const code=e&&e.code;
     if(code==="cancelled"||(e&&e.name==="AbortError"))status("Analisis dihentikan.");
-    else if(OFF.includes(code)){disableAI("Analisis gambar AI tidak dibenarkan dalam paparan ini. Guna penilaian manual.");status("");}
+    else if(OFF.includes(code)){disableAI();status("AI Claude tidak dibenarkan dalam paparan ini. Lukis sempadan luka dan tekan Analisis luka untuk analisis warna dalam peranti.");}
     else if(code==="api_error")status("Ralat API: "+(e.message||"permintaan ditolak")+".","warn");
     else if(e&&e.name==="TypeError")status("Sambungan gagal. Semak internet dan cuba lagi.","warn");
     else status(ERR[code]||"Sambungan terganggu. Tekan Analisis luka untuk cuba lagi.","warn");
@@ -642,13 +767,14 @@ const exC={age:72,sex:"Perempuan",dx:"Strok (CVA), terlantar",cause:"Baring lama
 render(rules(exC,EX_F),exC,"Contoh penilaian, bukan pesakit sebenar");
 
 /* Start-up: Claude viewer uses Claude directly; the installed app uses an API key */
+updateEngineUI();
 (async()=>{
   if(inClaude){
     provider="claude";
     try{sample=await window.claude.use("sample");}catch(e){sample=null;}
     const lim=sample?await sample.limits().catch(()=>null):null;
-    if(!sample||!lim||!lim.images){disableAI("Analisis gambar AI tidak tersedia dalam paparan ini. Guna penilaian manual.");return;}
-    aiState="ok";maxImg=Math.max(1,Math.min(3,lim.images.maxCount||1));
+    if(!sample||!lim||!lim.images){disableAI();return;}
+    aiState="ok";maxImg=Math.max(1,Math.min(3,lim.images.maxCount||1));updateEngineUI();
   }else{
     provider="api";aiState="ok";$("aiSet").hidden=false;refreshAI();
     addEventListener("online",refreshAI);addEventListener("offline",refreshAI);
