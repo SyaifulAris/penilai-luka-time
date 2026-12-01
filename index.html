@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Penilai Luka TIME</title>
+<meta name="description" content="Penilaian luka mengikut kerangka TIME dan cadangan balutan. Boleh dipasang di telefon dan berfungsi offline.">
+<meta name="theme-color" content="#0c5c61">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Luka TIME">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* VOICE: clinical, calm, ward-ready; plain Malay, no hype
+   IDEA: the bedside wound assessment chart a nurse fills in at each dressing change
+   PICTURE: the wound-bed tissue bar (granulasi / slough / nekrotik / epitelium), four TIME rows, cause care, then the dressing plan with a large frequency
+   COLOUR and TYPE: white chart paper, scrub-teal band, tissue colours as the only accents; Instrument Sans + Atkinson Hyperlegible (bundled for offline)
+   LAYOUT: teal header band; input column left, chart right; one column under 900px */
+@font-face{font-family:"Atkinson Hyperlegible";src:url(fonts/atkinson-hyperlegible-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(fonts/atkinson-hyperlegible-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans-700.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1618);--panel:light-dark(#f2f6f6,#132123);--line:light-dark(#d5e1e1,#284043);--ink:light-dark(#12212a,#e5eeee);--mute:light-dark(#4b5f66,#9db2b5);--teal:#0c5c61;--tint:light-dark(#e3f0f0,#173538);--acc:light-dark(#0c5c61,#6cc9cb);--gran:#c7343f;--slough:#d9a520;--necro:light-dark(#2a2220,#6b5850);--epi:#ec9fae;--warn:light-dark(#9b1c24,#ff9499);--warnbg:light-dark(#fdeced,#3a1618)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Instrument Sans",system-ui,sans-serif;margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:700}
+h2{font-size:22px;font-weight:600}
+h3{font-size:16px;font-weight:700}
+[hidden]{display:none!important}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px,env(safe-area-inset-right))}
+.top{background:var(--teal);color:#fff;padding-top:calc(clamp(28px,4vw,56px) + env(safe-area-inset-top))}
+.top .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.lede{max-width:62ch;margin:12px 0 0;font-size:17px;color:#d3eaea}
+.hint{margin:8px 0 0;font-size:13.5px;color:#bfe0e0}
+.inst{min-height:44px;padding:0 20px;border:0;border-radius:12px;background:#fff;color:var(--teal);font:700 16px "Instrument Sans",sans-serif;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px);display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.input h2{margin:28px 0 12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border-radius:12px;padding:4px;gap:4px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--ink);font:600 16px "Instrument Sans",sans-serif;cursor:pointer}
+.seg button.on{background:var(--bg);box-shadow:0 1px 3px rgb(0 0 0/.18);color:var(--acc)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.drop{position:relative;margin-top:16px;display:block;border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;cursor:pointer;background:var(--panel);transition:border-color .2s}
+.drop.over,.drop:focus-within{border-color:var(--acc)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{font-family:"Instrument Sans",sans-serif;font-size:17px}
+.drop small{display:block;color:var(--mute);font-size:13.5px;margin-top:4px}
+.cam{display:flex;align-items:center;justify-content:center;margin-top:10px;width:100%}
+.thumbs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.thumbs:not(:empty){margin-top:14px}
+.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:10px}
+.f{display:grid;gap:6px;font-weight:700}
+input[type=text],input[type=number],input[type=password],select,textarea{font:16px "Atkinson Hyperlegible",system-ui,sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid2 .wide{grid-column:1/-1}
+@media(max-width:480px){.grid2{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}
+legend{font-weight:700;margin-bottom:8px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.chip:has(input:checked){background:var(--tint);border-color:var(--acc)}
+.chip input{width:18px;height:18px;accent-color:var(--teal);margin:0;flex:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sl{display:grid;grid-template-columns:14px 92px minmax(0,1fr) 48px;align-items:center;gap:10px;min-height:44px}
+.sw{width:14px;height:14px;border-radius:4px}
+.sl input{width:100%;accent-color:var(--teal);height:28px}
+.sl output{text-align:right;font-variant-numeric:tabular-nums}
+.sum{color:var(--mute);margin:4px 0 14px;font-size:13.5px}
+.set{margin-top:24px;border:1px solid var(--line);border-radius:14px;padding:0 16px}
+.set summary{min-height:52px;display:flex;align-items:center;font:600 16px "Instrument Sans",sans-serif;cursor:pointer}
+.set[open]{padding-bottom:16px}
+.set .f{margin-top:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.actions{display:flex;gap:10px;margin-top:24px}
+.primary{flex:1;min-height:52px;border:0;border-radius:12px;background:var(--teal);color:#fff;font:700 17px "Instrument Sans",sans-serif;cursor:pointer}
+.primary:disabled{opacity:.6;cursor:wait}
+.ghost{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 16px "Instrument Sans",sans-serif;cursor:pointer}
+.note{color:var(--mute);margin:12px 0 0;font-size:13.5px}
+#aiNote{color:var(--ink);background:var(--tint);padding:10px 14px;border-radius:10px}
+.status{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--tint);margin-bottom:20px}
+.status.warn{background:var(--warnbg);color:var(--warn)}
+.status.busy::before{content:"";width:18px;height:18px;border-radius:50%;border:3px solid var(--acc);border-right-color:transparent;animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.rhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.tag{color:var(--mute);margin:0 0 4px;font-size:13.5px}
+.conf,.qual{margin:0;color:var(--mute);font-size:13.5px}
+.qual{margin-top:8px}
+.pt{margin:10px 0 0;padding:10px 14px;background:var(--panel);border-radius:10px}
+.tbar{display:flex;height:72px;border-radius:14px;overflow:hidden;margin:16px 0 10px;background:var(--panel)}
+.tbar span{transition:width .6s ease}
+.legend{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px;font-size:13.5px}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend li.zero{opacity:.45}
+.legend i{width:12px;height:12px;border-radius:3px;flex:none}
+.legend b{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:520px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.flags{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:14px 18px;margin:20px 0 0}
+.flags ul,.cause ul{margin:6px 0 0;padding-left:20px}
+.cause li{margin-top:6px}
+.time{margin-top:24px}
+.trow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:16px;padding:18px 0;border-top:1px solid var(--line)}
+.L{width:52px;height:52px;border-radius:12px;background:var(--teal);color:#fff;display:grid;place-items:center;font:700 22px "Instrument Sans",sans-serif}
+.trow h3{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.trow p{margin:6px 0 0}
+.act b{color:var(--acc)}
+.pill{font:600 13.5px "Instrument Sans",sans-serif;padding:2px 10px;border-radius:999px;background:var(--tint);color:var(--acc)}
+.pill.hi{background:var(--warnbg);color:var(--warn)}
+.cause{padding:18px 0 4px;border-top:1px solid var(--line)}
+.plan{margin-top:20px;background:var(--panel);border-radius:16px;padding:clamp(18px,3vw,28px)}
+.plan ol{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:12px}
+.plan li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:baseline}
+.plan li span{font-weight:700;color:var(--acc)}
+.plan li p{margin:0}
+@media(max-width:420px){.plan li{grid-template-columns:minmax(0,1fr);gap:2px}}
+.freq{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.freq strong{font:700 clamp(32px,5vw,46px)/1 "Instrument Sans",sans-serif;color:var(--acc);white-space:nowrap}
+.freq p{margin:0;flex:1 1 220px}
+.why{margin:16px 0 0}
+.avoid{margin:10px 0 0;color:var(--warn)}
+.cav{color:var(--mute);margin:16px 0 0;font-size:13.5px}
+.noteBox{margin-top:28px}
+.nh{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.noteBox textarea{margin-top:10px;font-size:13.5px;line-height:1.5;resize:vertical}
+.after{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+.hist{margin-top:32px;border-top:1px solid var(--line);padding-top:20px}
+.scroll{display:flex;gap:10px;overflow-x:auto;padding:10px 0 4px}
+.hb{flex:none;display:grid;grid-template-columns:48px auto;gap:10px;align-items:center;text-align:left;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:60px;font:13.5px "Atkinson Hyperlegible",sans-serif}
+.hb img,.hb .ph{width:48px;height:48px;border-radius:8px;object-fit:cover}
+.ph{display:grid;place-items:center;background:var(--tint);color:var(--acc);font-weight:700}
+.foot{background:var(--panel);color:var(--mute);padding-bottom:calc(clamp(28px,4vw,56px) + env(safe-area-inset-bottom))}
+.foot p{max-width:1240px;margin:0 auto;font-size:13.5px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="in">
+    <div>
+      <h1>Penilai Luka TIME</h1>
+      <p class="lede">Ambil atau muat naik gambar luka. AI menilai tisu, jangkitan, lembapan dan pinggir luka, kemudian mencadangkan balutan daripada stok wad anda.</p>
+      <p class="hint" id="iosHint" hidden>Untuk pasang di iPhone: tekan butang Kongsi di Safari, kemudian "Tambah ke Skrin Utama".</p>
+    </div>
+    <button class="inst" id="install" hidden>Pasang app</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="input" aria-label="Maklumat luka">
+    <div class="seg" role="tablist" aria-label="Mod penilaian">
+      <button id="mAi" class="on" role="tab" aria-selected="true">Analisis gambar (AI)</button>
+      <button id="mMan" role="tab" aria-selected="false">Penilaian manual</button>
+    </div>
+    <p id="aiNote" class="note" hidden></p>
+
+    <div id="aiBox">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*" multiple aria-label="Pilih gambar luka">
+        <b>Pilih atau seret gambar luka</b>
+        <small>Gambar jelas, cahaya baik, dari atas. Sertakan pembaris jika boleh.</small>
+        <div id="thumbs" class="thumbs"></div>
+      </label>
+      <label class="ghost cam"><input type="file" id="cam" accept="image/*" capture="environment" hidden>Ambil gambar dengan kamera</label>
+    </div>
+
+    <h2>Butiran pesakit</h2>
+    <div class="grid2">
+      <label class="f">Umur (tahun)<input type="number" id="age" inputmode="numeric" min="0" max="120" placeholder="cth. 72"></label>
+      <label class="f">Jantina<select id="sex"><option value="">Pilih</option><option>Lelaki</option><option>Perempuan</option></select></label>
+      <label class="f wide">Diagnosis / penyakit<input type="text" id="dx" placeholder="cth. Strok (CVA), terlantar; diabetes, hipertensi"></label>
+      <label class="f wide">Punca luka<input type="text" id="cause" placeholder="cth. baring lama di katil, jatuh motor, selepas laparotomi"></label>
+    </div>
+    <fieldset><legend>Faktor pesakit</legend><div class="chips" id="hx"></div></fieldset>
+
+    <h2>Butiran luka</h2>
+    <div class="grid2">
+      <label class="f">Jenis luka<select id="type"></select></label>
+      <label class="f">Lokasi<input type="text" id="loc" placeholder="cth. tumit kanan"></label>
+      <label class="f">Saiz P × L × D (cm)<input type="text" id="size" placeholder="cth. 4 × 3 × 0.5"></label>
+      <label class="f">Tempoh luka<select id="dur"></select></label>
+    </div>
+    <fieldset><legend>Tanda di sisi katil (tidak nampak dalam gambar)</legend><div class="chips" id="signs"></div></fieldset>
+
+    <div id="manBox" hidden>
+      <h2>Dapatan luka</h2>
+      <div id="tis"></div>
+      <p class="sum" id="tisSum"></p>
+      <div class="grid2">
+        <label class="f">Eksudat<select id="exu"></select></label>
+        <label class="f">Kulit sekitar<select id="peri"></select></label>
+        <label class="f">Pinggir luka<select id="edge"></select></label>
+      </div>
+    </div>
+
+    <h2>Stok balutan wad</h2>
+    <div class="chips" id="form"></div>
+    <label class="f" style="margin-top:16px">Kekerapan standard wad<select id="freq"></select></label>
+
+    <details class="set" id="aiSet" hidden>
+      <summary>Tetapan AI (kunci API)</summary>
+      <p class="note">Analisis gambar dalam app telefon memerlukan internet dan kunci API Anthropic anda sendiri (dari console.anthropic.com). Kos dikenakan pada akaun API tersebut. Kunci disimpan dalam peranti ini sahaja; jangan simpan pada telefon yang dikongsi.</p>
+      <label class="f">Kunci API<input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+      <label class="f">Model<select id="model"></select></label>
+      <div class="row"><button class="ghost" id="saveKey">Simpan</button><button class="ghost" id="clearKey">Padam kunci</button></div>
+      <p class="note" id="keyMsg"></p>
+    </details>
+
+    <div class="actions">
+      <button id="go" class="primary">Analisis luka</button>
+      <button id="stop" class="ghost" hidden>Henti</button>
+    </div>
+    <p class="note">Jangan masukkan nama, nombor IC atau muka pesakit. Gambar dihantar kepada Claude (Anthropic) untuk dianalisis dan tidak disimpan oleh app ini. Penilaian manual berfungsi tanpa internet.</p>
+  </section>
+
+  <section class="out" aria-live="polite" aria-label="Keputusan">
+    <div id="status" class="status" hidden></div>
+    <div id="result"></div>
+    <div id="hist" class="hist" hidden><h3>Penilaian sesi ini</h3><div class="scroll" id="histRow"></div></div>
+  </section>
+</main>
+
+<footer class="band foot">
+  <p>Alat sokongan keputusan sahaja, bukan pengganti penilaian klinikal. Ikut protokol penjagaan luka hospital dan rujuk doktor atau pasukan luka bila ada tanda bahaya. TIME: Tissue, Infection/Inflammation, Moisture, Edge. Versi 2.0.</p>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const lab=(list,k)=>(list.find(x=>x[0]===k)||["",k])[1];
+const noDot=s=>String(s||"").trim().replace(/\.\s*$/,"");
+const arr=v=>Array.isArray(v)?v.map(x=>String(x)).filter(Boolean).slice(0,8):[];
+const ls={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+
+const SIGNS=[["ery","Kemerahan sekitar luka"],["swell","Panas / bengkak"],["pain","Sakit bertambah"],["pus","Nanah"],["odour","Bau busuk"],["friable","Granulasi rapuh / mudah berdarah"],["delay","Lambat sembuh"],["spread","Kemerahan merebak > 2 cm"],["fever","Demam"],["strike","Balutan basah tembus"],["bone","Tulang / tendon terdedah"]];
+const HX=[["dm","Diabetes"],["pvd","Penyakit vaskular periferi"],["immob","Terlantar / kurang bergerak"],["malnut","Malnutrisi / albumin rendah"],["smoke","Merokok"],["steroid","Steroid / antikoagulan"],["immu","Imunosupresi"],["chx","Alahan klorheksidin"]];
+const FORM=[["ns","Normal Saline 0.9%",1],["alg","Alginate",1],["bact","Bactigras",1],["gauze","Kasa steril & pad",1],["gel","Hydrogel",0],["foam","Foam",0],["hcol","Hydrocolloid",0],["ag","Alginate / hydrofibre perak (Ag)",0],["iod","Povidone iodine tulle",0],["para","Paraffin tulle (Jelonet)",0],["barrier","Krim / filem pelindung kulit",0],["honey","Madu perubatan",0]];
+const TYPES=["Ulser kaki diabetik","Kecederaan tekanan (pressure injury)","Luka pembedahan","Ulser vena","Ulser arteri / iskemik","Luka trauma / laserasi","Luka melecur","Lain-lain"];
+const DUR=[["< 2 minggu","< 2 minggu"],["2–4 minggu","2–4 minggu"],["> 4 minggu","> 4 minggu"]];
+const EXU=[["dry","Kering"],["low","Sedikit"],["moderate","Sederhana"],["heavy","Banyak"]];
+const PERI=[["normal","Normal"],["macerated","Lembap / maserasi"],["dry","Kering / bersisik"],["erythema","Merah"]];
+const EDGE=[["advancing","Mengecut ke tengah"],["non_advancing","Belum mengecut / statik"],["rolled","Tebal / bergulung"],["undermined","Ada undermining / rongga"]];
+const FREQ=[["EOD","EOD (selang sehari)"],["Harian","Harian"],["3 hari","Setiap 3 hari"],["PRN","Mengikut keperluan"]];
+const MODELS=[["claude-sonnet-5-5","Claude Sonnet 5.5 (disyorkan)"],["claude-opus-5-5","Claude Opus 5.5 (paling teliti, lebih mahal)"],["claude-haiku-5-5","Claude Haiku 5.5 (pantas, murah)"]];
+const INF={none:"Tiada tanda jangkitan",inflammation:"Radang ringan",local:"Jangkitan setempat disyaki",spreading:"Jangkitan merebak / sistemik disyaki"};
+const TIS=[["granulation","Granulasi","var(--gran)"],["slough","Slough","var(--slough)"],["necrotic","Nekrotik","var(--necro)"],["epithelial","Epitelium","var(--epi)"]];
+const EX_F={granulation:60,slough:40,necrotic:0,epithelial:0,exudate:"moderate",periwound:"macerated",edge:"non_advancing"};
+const KEY="penilaiLukaTIME.v1",K_API="penilaiLukaTIME.key",K_MODEL="penilaiLukaTIME.model";
+
+const chip=(n,[k,l,on])=>`<label class="chip"><input type="checkbox" name="${n}" value="${k}"${on?" checked":""}><span>${esc(l)}</span></label>`;
+const opts=(list,sel)=>list.map(([k,l])=>`<option value="${esc(k)}"${k===sel?" selected":""}>${esc(l)}</option>`).join("");
+$("signs").innerHTML=SIGNS.map(x=>chip("sg",x)).join("");
+$("hx").innerHTML=HX.map(x=>chip("hx",x)).join("");
+$("form").innerHTML=FORM.map(x=>chip("fm",x)).join("");
+$("type").innerHTML=opts(TYPES.map(t=>[t,t]),TYPES[1]);
+$("dur").innerHTML=opts(DUR,"2–4 minggu");
+$("exu").innerHTML=opts(EXU,EX_F.exudate);
+$("peri").innerHTML=opts(PERI,EX_F.periwound);
+$("edge").innerHTML=opts(EDGE,EX_F.edge);
+$("freq").innerHTML=opts(FREQ,"EOD");
+$("model").innerHTML=opts(MODELS,MODELS.some(m=>m[0]===ls.get(K_MODEL))?ls.get(K_MODEL):MODELS[0][0]);
+$("tis").innerHTML=TIS.map(([k,n,c])=>`<div class="sl"><span class="sw" style="background:${c}"></span><label for="t_${k}">${n}</label><input type="range" id="t_${k}" min="0" max="100" step="5" value="${EX_F[k]}"><output id="o_${k}">${EX_F[k]}%</output></div>`).join("");
+
+const checked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(i=>i.value);
+try{const s=JSON.parse(ls.get(KEY)||"null");if(s&&Array.isArray(s.form)){document.querySelectorAll("input[name=fm]").forEach(i=>{i.checked=s.form.includes(i.value)});if(FREQ.some(f=>f[0]===s.freq))$("freq").value=s.freq;}}catch(e){}
+const save=()=>ls.set(KEY,JSON.stringify({form:checked("fm"),freq:$("freq").value}));
+$("form").addEventListener("change",save);$("freq").addEventListener("change",save);
+
+function normT(o){
+  const v=TIS.map(([k])=>Math.max(0,Number(o&&o[k])||0));
+  const sum=v.reduce((a,b)=>a+b,0);
+  const out={};
+  if(!sum){TIS.forEach(([k],i)=>out[k]=i?0:100);return out;}
+  const r=v.map(x=>Math.round(x*100/sum));
+  r[r.indexOf(Math.max(...r))]+=100-r.reduce((a,b)=>a+b,0);
+  TIS.forEach(([k],i)=>out[k]=r[i]);
+  return out;
+}
+const sliderSum=()=>{let s=0;TIS.forEach(([k])=>{const v=+$("t_"+k).value;s+=v;$("o_"+k).textContent=v+"%"});$("tisSum").textContent=s===100?"Jumlah 100%":`Jumlah ${s}% — akan dilaraskan kepada 100%`;};
+$("tis").addEventListener("input",sliderSum);sliderSum();
+const manFind=()=>{const o={exudate:$("exu").value,periwound:$("peri").value,edge:$("edge").value};TIS.forEach(([k])=>o[k]=+$("t_"+k).value);return o;};
+
+function ctx(){
+  const fq=$("freq").value,a=parseInt($("age").value,10);
+  return {age:a>=0&&a<=120?a:"",sex:$("sex").value,dx:$("dx").value.trim(),cause:$("cause").value.trim(),
+    type:$("type").value,loc:$("loc").value.trim(),size:$("size").value.trim(),dur:$("dur").value,
+    signs:new Set(checked("sg")),hx:new Set(checked("hx")),form:checked("fm"),freq:fq,freqLabel:lab(FREQ,fq)};
+}
+const ptLine=c=>[c.age!==""?c.age+" tahun":"",c.sex,c.dx,c.cause?"punca: "+c.cause:""].filter(Boolean).join(" · ");
+
+/* Treat the cause: patient and wound-type factors */
+function causeCare(c){
+  const L=[],H=c.hx,ty=c.type,age=+c.age||0;
+  if(/tekanan/i.test(ty)||H.has("immob"))L.push("Ubah posisi sekurang-kurangnya setiap 2 jam dan guna tilam / kusyen pengagihan tekanan; elak berbaring atau duduk atas luka.");
+  if(/diabetik/i.test(ty))L.push("Offloading: elak menanggung berat pada luka (kasut atau alat offloading). Periksa nadi kaki dan ABPI.");
+  if(H.has("dm")||/diabetik/i.test(ty))L.push("Kawal paras gula darah; gula tinggi melambatkan penyembuhan dan meningkatkan risiko jangkitan.");
+  if(/vena/i.test(ty))L.push("Angkat kaki ketika berehat. Pembebat (compression) hanya selepas ABPI dinilai dan sesuai.");
+  if(/arteri/i.test(ty)||H.has("pvd"))L.push("Nilai bekalan darah (nadi, ABPI). Jangan pasang pembebat tanpa penilaian vaskular; rujuk vaskular jika iskemia disyaki.");
+  if(/pembedahan/i.test(ty))L.push("Pantau tanda luka terbuka (dehiscence) atau jangkitan tapak pembedahan; maklumkan pasukan pembedahan.");
+  if(/trauma/i.test(ty))L.push("Semak status imunisasi tetanus.");
+  if(/melecur/i.test(ty))L.push("Nilai kedalaman dan luas melecur (%TBSA). Rujuk unit melecur jika dalam, luas, atau di muka, tangan, kaki atau kemaluan.");
+  if(age>=65)L.push("Kulit warga emas rapuh: guna pelekat lembut dan tanggalkan plaster perlahan untuk elak koyakan kulit.");
+  if(H.has("malnut"))L.push("Rujuk dietitian; pastikan pengambilan protein dan kalori mencukupi.");
+  if(H.has("smoke"))L.push("Nasihat berhenti merokok; nikotin mengurangkan aliran darah ke luka.");
+  if(H.has("steroid"))L.push("Steroid melambatkan penyembuhan; antikoagulan meningkatkan risiko pendarahan semasa debridement.");
+  if(!L.length)L.push("Kenal pasti dan kawal punca luka serta faktor yang melambatkan penyembuhan (tekanan, nutrisi, gula darah, bekalan darah).");
+  return L;
+}
+
+/* Rule-based TIME engine: manual mode and the opening example */
+function rules(c,f){
+  const t=normT(f),S=c.signs,H=c.hx,F=new Set(c.form);
+  if(H.has("chx"))F.delete("bact");
+  const has=k=>F.has(k);
+  const foot=H.has("dm")||H.has("pvd")||/diabetik|arteri/i.test(c.type);
+  const n=["ery","swell","pain","friable","delay"].filter(k=>S.has(k)).length;
+  let lvl="none";
+  if(S.has("spread")||S.has("fever"))lvl="spreading";
+  else if(S.has("pus")||S.has("odour")||n>=3)lvl="local";
+  else if(n>0)lvl="inflammation";
+  const inf=lvl==="local"||lvl==="spreading";
+  const signs=SIGNS.filter(([k])=>S.has(k)&&k!=="strike"&&k!=="bone").map(x=>x[1]);
+  const ex=f.exudate,pw=f.periwound,wet=ex==="moderate"||ex==="heavy";
+
+  let ta;
+  if(t.necrotic>0&&foot)ta="Tisu nekrotik pada kaki diabetik / iskemik: jangan lembapkan atau debridement tajam sebelum status vaskular dinilai (nadi kaki, ABPI). Rujuk doktor atau pasukan luka.";
+  else if(t.necrotic>0)ta="Debridement tisu nekrotik secara autolitik"+(has("gel")?" (hydrogel)":"")+", atau tajam / konservatif oleh kakitangan terlatih.";
+  else if(t.slough>=30)ta="Pembersihan luka dan debridement slough mengikut kesesuaian (autolitik dengan balutan lembap, atau mekanikal semasa cucian).";
+  else if(t.slough>0)ta="Bersihkan luka dan buang slough longgar semasa cucian.";
+  else if(t.epithelial>=50)ta="Luka hampir sembuh. Lindungi epitelium baru dan elak trauma semasa tukar balutan.";
+  else ta="Lindungi tisu granulasi yang sihat; elak trauma dan pengeringan.";
+  if(H.has("steroid")&&t.necrotic+t.slough>0)ta+=" Berhati-hati dengan pendarahan jika pesakit mengambil antikoagulan.";
+
+  const ia={none:"Teruskan pemantauan tanda jangkitan setiap kali tukar balutan.",
+    inflammation:"Pantau tanda jangkitan. Guna balutan antimikrob jika muncul jangkitan setempat (nanah, bau, sakit bertambah).",
+    local:"Guna balutan antimikrob"+(has("bact")?" (Bactigras)":"")+" dan nilai semula selepas 2 minggu. Ambil swab C&S mengikut protokol.",
+    spreading:"Maklumkan doktor SEGERA untuk antibiotik sistemik dan swab C&S. Teruskan balutan antimikrob."}[lvl];
+
+  let ma={dry:"Tambah lembapan"+(has("gel")?" dengan hydrogel":"")+"; elak balutan sangat menyerap seperti alginate.",
+    low:"Guna balutan tidak melekat yang mengekalkan lembapan (tulle"+(has("bact")?" / Bactigras":"")+").",
+    moderate:"Pilih balutan serapan"+(has("alg")?" (alginate)":"")+" supaya luka kekal lembap terkawal tanpa membasahi kulit sekitar.",
+    heavy:"Balutan sangat menyerap"+(has("alg")?" (alginate)":"")+" dengan pad serap sekunder; pertimbang tukar lebih kerap."}[ex];
+  if(pw==="macerated")ma+=" Lindungi kulit sekitar yang lembap"+(has("barrier")?" dengan krim / filem pelindung":"")+" dan elak balutan basah terlalu lama.";
+  if(pw==="dry")ma+=" Sapukan emolien pada kulit sekitar yang kering (bukan pada dasar luka).";
+
+  const ef={advancing:"Pinggir luka mengecut ke arah tengah, tanda penyembuhan.",non_advancing:"Pinggir luka belum mengecut ke arah tengah.",rolled:"Pinggir luka tebal / bergulung (epibole).",undermined:"Ada undermining / rongga di bawah pinggir luka."}[f.edge];
+  const ea={advancing:"Lindungi kulit sekitar dan teruskan pelan semasa. Ukur saiz setiap minggu.",
+    non_advancing:"Lindungi kulit sekitar dan nilai semula kemajuan secara berkala. Jika saiz tidak berkurang sekurang-kurangnya 40% dalam 4 minggu, nilai semula punca (tekanan, vaskular, jangkitan, nutrisi) dan rujuk.",
+    rolled:"Rujuk doktor atau pasukan luka untuk debridement pinggir, dan nilai semula punca kelewatan penyembuhan.",
+    undermined:"Isi rongga secara longgar"+(has("alg")?" dengan alginate (rope / ribbon)":"")+", jangan padat. Ukur kedalaman rongga di sisi katil."}[f.edge];
+
+  const cleanse=(has("ns")?"Cuci luka dan kulit sekitar dengan Normal Saline 0.9%.":"Cuci luka dengan larutan pembersih mengikut protokol wad.")+(t.slough+t.necrotic>0?" Buang slough longgar dengan lembut.":"");
+  let pri;const why=[];
+  if(foot&&t.necrotic>0&&!wet){pri="Balutan kering (kasa steril). Kekalkan eschar kering yang stabil sehingga dinilai doktor";why.push("Eschar kering pada kaki berisiko iskemia tidak dilembapkan atau dibuang sebelum penilaian vaskular.");}
+  else if(inf&&wet){pri=has("ag")?"Alginate / hydrofibre perak (Ag)":has("bact")&&has("alg")?"Bactigras sebagai lapisan sentuhan antimikrob, alginate di atasnya untuk serap eksudat":has("bact")?"Bactigras":has("iod")?"Povidone iodine tulle":has("honey")?"Madu perubatan":has("alg")?"Alginate (tiada antimikrob dalam stok, maklumkan doktor)":"Balutan antimikrob mengikut stok";why.push("Jangkitan bersama eksudat: perlu antimikrob dan penyerapan.");}
+  else if(inf){pri=has("bact")?"Bactigras":has("iod")?"Povidone iodine tulle":has("honey")?"Madu perubatan":has("ag")?"Balutan perak (Ag)":"Balutan antimikrob mengikut stok";why.push("Jangkitan dengan eksudat rendah: lapisan antimikrob yang tidak melekat.");}
+  else if(ex==="dry"){pri=has("gel")?"Hydrogel (lapisan nipis)":has("para")?"Paraffin tulle":has("bact")?"Bactigras (sebagai lapisan tidak melekat)":"Kasa lembap NS (jangan biar kering dan melekat)";why.push("Luka kering perlu lembapan untuk debridement autolitik dan penyembuhan.");}
+  else if(ex==="low"){pri=has("para")?"Paraffin tulle":has("bact")?"Bactigras":has("hcol")?"Hydrocolloid":has("foam")?"Foam nipis":"Kasa tidak melekat";why.push("Eksudat sedikit: kekalkan lembapan dan elak balutan melekat pada dasar luka.");}
+  else{pri=has("alg")?"Alginate":has("foam")?"Foam":"Kasa serap berlapis";why.push(has("alg")?"Alginate menyerap eksudat "+(ex==="heavy"?"banyak":"sederhana")+" dan menyokong debridement autolitik slough dalam persekitaran lembap.":"Eksudat "+lab(EXU,ex).toLowerCase()+" perlu balutan yang menyerap.");}
+  if(f.edge==="undermined"&&has("alg")&&!/alginate/i.test(pri))pri+="; isi rongga secara longgar dengan alginate";
+  if(lvl==="inflammation"&&has("bact")&&!/bactigras/i.test(pri))why.push("Jika tanda jangkitan setempat muncul, tambah Bactigras sebagai lapisan antimikrob.");
+  const selfAd=/^(Hydrocolloid|Foam)/.test(pri);
+  const sec=selfAd?"Tiada (melekat sendiri); plaster jika perlu":has("gauze")?(ex==="heavy"?"Pad serap tebal dan kasa, lekat dengan plaster":"Kasa steril, lekat dengan plaster")+((+c.age||0)>=65?" berpelekat lembut":""):"Penutup sekunder mengikut stok";
+
+  const why_d=[lvl==="spreading"&&"jangkitan merebak",ex==="heavy"&&"eksudat banyak",S.has("strike")&&"balutan basah tembus"].filter(Boolean);
+  const daily=why_d.length>0&&c.freq!=="Harian";
+  const fs=daily?"Harian":c.freq;
+  const ft=(daily?`Harian, lebih kerap daripada standard wad (${c.freqLabel}) kerana ${why_d.join(", ")}`:c.freqLabel)+", atau lebih awal jika basah tembus, tercabut atau kotor.";
+
+  const avoid=[];
+  if(H.has("chx"))avoid.push("Bactigras (alahan klorheksidin)");
+  if(ex==="dry")avoid.push("Alginate pada luka kering, kerana ia melekat dan mengeringkan luka");
+  if(wet)avoid.push("Tulle sahaja tanpa penyerap sekunder");
+  if(!(foot&&t.necrotic>0&&!wet))avoid.push("Kasa kering terus pada dasar luka, kerana ia melekat dan merosakkan granulasi");
+
+  const flags=[];
+  if(lvl==="spreading")flags.push("Tanda jangkitan merebak / sistemik: rujuk doktor segera.");
+  if(S.has("bone"))flags.push("Tulang / tendon terdedah: rujuk doktor, ortopedik atau pasukan luka.");
+  if(foot&&t.necrotic>0)flags.push("Tisu nekrotik pada kaki diabetik / iskemik: nilai vaskular sebelum debridement.");
+  if(c.dur==="> 4 minggu"&&f.edge!=="advancing")flags.push("Luka melebihi 4 minggu tanpa kemajuan: rujuk pasukan luka.");
+  if((H.has("immu")||H.has("steroid"))&&inf)flags.push("Pesakit imunosupresi / steroid dengan jangkitan: ambang rujukan lebih rendah.");
+
+  return {source:"manual",is_wound:true,image_quality:"",
+    tissue:{...t,finding:`Granulasi ${t.granulation}%, slough ${t.slough}%, nekrotik ${t.necrotic}%, epitelium ${t.epithelial}%.`,action:ta},
+    infection:{level:lvl,signs,finding:signs.length?INF[lvl]+": "+signs.join(", ").toLowerCase()+".":"Tiada kemerahan, nanah atau bau dilaporkan.",action:ia},
+    moisture:{exudate:ex,periwound:pw,finding:`Eksudat ${lab(EXU,ex).toLowerCase()}; kulit sekitar ${lab(PERI,pw).toLowerCase()}.`+(S.has("strike")?" Balutan basah tembus.":""),action:ma},
+    edge:{status:f.edge,finding:ef,action:ea},
+    cause_care:causeCare(c),
+    dressing:{cleanse,primary:pri,secondary:sec,frequency:ft,frequency_short:fs,rationale:why.join(" "),avoid},
+    red_flags:flags,confidence:"",caveats:"Dikira daripada input manual mengikut prinsip asas TIME. Sahkan dengan penilaian klinikal."};
+}
+
+function ctxText(c){
+  const sg=SIGNS.filter(([k])=>c.signs.has(k)).map(x=>x[1]);
+  const hx=HX.filter(([k])=>c.hx.has(k)).map(x=>x[1]);
+  return `Umur: ${c.age!==""?c.age+" tahun":"tidak dinyatakan"}\nJantina: ${c.sex||"tidak dinyatakan"}\nDiagnosis / penyakit: ${c.dx||"tidak dinyatakan"}\nPunca luka: ${c.cause||"tidak dinyatakan"}\nFaktor pesakit yang ditanda: ${hx.join(", ")||"tiada ditanda"}\nJenis luka: ${c.type}\nLokasi: ${c.loc||"tidak dinyatakan"}\nSaiz (P×L×D cm): ${c.size||"tidak dinyatakan"}\nTempoh luka: ${c.dur}\nTanda di sisi katil yang ditanda: ${sg.join(", ")||"tiada ditanda"}`;
+}
+function prompt(c){
+  const fm=FORM.filter(([k])=>c.form.includes(k)&&!(k==="bact"&&c.hx.has("chx"))).map(x=>x[1]).join("; ")||"Normal Saline 0.9%; kasa steril";
+  return `You are a wound care clinical decision-support assistant for nurses and doctors in a Malaysian (KKM) hospital. Analyse the attached wound photograph(s) using the TIME framework (Tissue, Infection/Inflammation, Moisture, Edge), take the patient details into account, and recommend a dressing regimen.
+
+Rules:
+- Write every text value in Bahasa Melayu: clinical, concise, as a Malaysian ward nurse would write. Product names and terms such as slough, eksudat, granulasi may stay as used in Malaysian wards.
+- Estimate wound-bed tissue percentages from the photo (granulation, slough, necrotic/eschar, epithelial). They must total 100.
+- A photo cannot show smell, pain, warmth, depth, undermining or pulses. Use the clinical details below for those and say in "caveats" what needs bedside confirmation. Signs that were not ticked were not reported (they may not have been assessed).
+- Use the patient's age, diagnosis, cause of wound and patient factors: they change healing risk, debridement safety, dressing choice (for example fragile elderly skin, anticoagulants, diabetes, ischaemia) and what must be done about the cause.
+- Infection level: "none"; "inflammation" (mild erythema or swelling only, no pus or odour); "local" (pus, malodour, friable granulation, or 3 or more local signs); "spreading" (erythema > 2 cm, cellulitis, crepitus, fever or systemic signs: doctor review and systemic antibiotics).
+- Recommend dressings ONLY from this ward formulary: ${fm}. If the ideal product is not in the formulary, choose the best available one and name the ideal one in "rationale".
+- Principles: cleanse with normal saline; moist wound healing; alginate for moderate-heavy exudate and for loosely filling cavities, not for dry wounds; Bactigras (chlorhexidine acetate 0.5% paraffin tulle) as an antimicrobial non-adherent contact layer for local infection or low-exudate wounds, with an absorbent secondary layer when exudate is moderate-heavy; hydrogel for dry or sloughy wounds if available; protect a macerated periwound; never moisten or debride stable dry eschar on an ischaemic or diabetic foot before vascular assessment.
+- "cause_care": 2 to 5 short actions that treat the cause of the wound and the patient factors (for example repositioning and pressure-redistribution for pressure injury, offloading and glucose control for diabetic foot, compression only after ABPI for venous ulcers, tetanus status for trauma, dietitian for malnutrition).
+- Ward standard dressing frequency is "${c.freqLabel}". Keep it unless there is a clear reason (for example heavy exudate, strike-through or spreading infection: daily), and state the reason. Always add "atau lebih awal jika basah tembus, tercabut atau kotor".
+- red_flags: only real reasons to call a doctor or wound care team (spreading infection, exposed bone or tendon, necrosis on a diabetic or ischaemic foot, suspected ischaemia, chronic non-healing, heavy bleeding). Empty array if none.
+- If the image is not a wound, or is too unclear to assess, set "is_wound" to false and explain in "caveats".${c.hx.has("chx")?"\n- The patient is allergic to chlorhexidine: do not recommend Bactigras or any chlorhexidine product.":""}
+
+Patient and wound details from the clinician:
+${ctxText(c)}
+
+Reply with only one JSON object of this shape (enum fields must use exactly one of the listed English values):
+{"is_wound":true,"image_quality":"...","tissue":{"granulation":60,"slough":40,"necrotic":0,"epithelial":0,"finding":"...","action":"..."},"infection":{"level":"none|inflammation|local|spreading","signs":["..."],"finding":"...","action":"..."},"moisture":{"exudate":"dry|low|moderate|heavy","periwound":"normal|macerated|dry|erythema","finding":"...","action":"..."},"edge":{"status":"advancing|non_advancing|rolled|undermined","finding":"...","action":"..."},"cause_care":["..."],"dressing":{"cleanse":"...","primary":"...","secondary":"...","frequency":"...","frequency_short":"EOD","rationale":"...","avoid":["..."]},"red_flags":["..."],"confidence":"rendah|sederhana|tinggi","caveats":"..."}`;
+}
+function fromAI(o,c){
+  o=o&&typeof o==="object"?o:{};
+  const s=v=>v==null?"":String(v);
+  const en=(v,list,d)=>list.some(x=>x[0]===v)?v:d;
+  const T=o.tissue||{},I=o.infection||{},M=o.moisture||{},E=o.edge||{},D=o.dressing||{};
+  const cc=arr(o.cause_care);
+  return {source:"ai",is_wound:o.is_wound!==false,image_quality:s(o.image_quality),
+    tissue:{...normT(T),finding:s(T.finding),action:s(T.action)},
+    infection:{level:INF[I.level]?I.level:"none",signs:arr(I.signs),finding:s(I.finding),action:s(I.action)},
+    moisture:{exudate:en(M.exudate,EXU,"moderate"),periwound:en(M.periwound,PERI,"normal"),finding:s(M.finding),action:s(M.action)},
+    edge:{status:en(E.status,EDGE,"non_advancing"),finding:s(E.finding),action:s(E.action)},
+    cause_care:cc.length?cc:causeCare(c),
+    dressing:{cleanse:s(D.cleanse),primary:s(D.primary),secondary:s(D.secondary),frequency:s(D.frequency)||c.freqLabel,frequency_short:s(D.frequency_short).slice(0,14)||c.freq,rationale:s(D.rationale),avoid:arr(D.avoid)},
+    red_flags:arr(o.red_flags),confidence:s(o.confidence),caveats:s(o.caveats)};
+}
+
+function noteText(r,c){
+  const d=new Date().toLocaleString("ms-MY",{dateStyle:"medium",timeStyle:"short"});
+  const D=r.dressing;
+  return [`PENILAIAN LUKA (TIME), ${d}`,
+    `Pesakit: ${c.age!==""?c.age+" tahun":"-"}, ${c.sex||"-"} | Diagnosis: ${c.dx||"-"} | Punca luka: ${c.cause||"-"}`,
+    `Luka: ${c.type||"-"} | Lokasi: ${c.loc||"-"} | Saiz: ${c.size?c.size+" cm":"-"} | Tempoh: ${c.dur||"-"}`,
+    `T: ${noDot(r.tissue.finding)}. ${r.tissue.action}`,
+    `I: ${noDot(r.infection.finding)}. ${r.infection.action}`,
+    `M: ${noDot(r.moisture.finding)}. ${r.moisture.action}`,
+    `E: ${noDot(r.edge.finding)}. ${r.edge.action}`,
+    `Rawat punca: ${r.cause_care.map(noDot).join("; ")}.`,
+    `Pelan: ${noDot(D.cleanse)}. Primer: ${noDot(D.primary)}. Sekunder: ${noDot(D.secondary)}. Kekerapan: ${noDot(D.frequency)}.`,
+    r.red_flags.length?`Tanda bahaya: ${r.red_flags.map(noDot).join("; ")}.`:"",
+    `Sumber: ${r.source==="ai"?"analisis gambar AI, perlu disahkan secara klinikal":"penilaian manual"}.`].filter(Boolean).join("\n");
+}
+
+let shown=null;
+function render(r,c,label){
+  shown={r,c};
+  const t=normT(r.tissue),pl=ptLine(c);
+  const bar=TIS.filter(([k])=>t[k]>0).map(([k,n,col])=>`<span style="width:${t[k]}%;background:${col}" title="${n} ${t[k]}%"></span>`).join("");
+  const leg=TIS.map(([k,n,col])=>`<li class="${t[k]?"":"zero"}"><i style="background:${col}"></i>${n}<b>${t[k]}%</b></li>`).join("");
+  const row=(L,name,o,extra)=>`<article class="trow"><div class="L" aria-hidden="true">${L}</div><div><h3>${name}${extra||""}</h3><p>${esc(o.finding)}</p><p class="act"><b>Tindakan:</b> ${esc(o.action)}</p></div></article>`;
+  const lv=r.infection.level,D=r.dressing;
+  $("result").innerHTML=`
+  <div class="rhead"><div><p class="tag">${esc(label)}</p><h2>Dasar luka</h2></div>${r.source==="ai"&&r.confidence?`<p class="conf">Keyakinan AI: <b>${esc(r.confidence)}</b></p>`:""}</div>
+  ${pl?`<p class="pt"><b>Pesakit:</b> ${esc(pl)}</p>`:""}
+  ${r.image_quality?`<p class="qual">Kualiti gambar: ${esc(r.image_quality)}</p>`:""}
+  <div class="tbar" role="img" aria-label="${TIS.map(([k,n])=>n+" "+t[k]+"%").join(", ")}">${bar}</div>
+  <ul class="legend">${leg}</ul>
+  ${r.red_flags.length?`<div class="flags"><b>Tanda bahaya, rujuk segera</b><ul>${r.red_flags.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+  <div class="time">
+    ${row("T","Tisu",r.tissue)}
+    ${row("I","Jangkitan / Radang",r.infection,` <span class="pill${lv==="local"||lv==="spreading"?" hi":""}">${INF[lv]}</span>`)}
+    ${row("M","Keseimbangan lembapan",r.moisture,` <span class="pill">Eksudat ${lab(EXU,r.moisture.exudate).toLowerCase()}</span>`)}
+    ${row("E","Pinggir luka",r.edge,` <span class="pill">${lab(EDGE,r.edge.status)}</span>`)}
+  </div>
+  <section class="cause"><h3>Rawat punca luka</h3><ul>${r.cause_care.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></section>
+  <section class="plan" aria-label="Cadangan balutan">
+    <h2>Cadangan balutan</h2>
+    <ol>
+      <li><span>Cuci</span><p>${esc(D.cleanse)}</p></li>
+      <li><span>Primer</span><p>${esc(D.primary)}</p></li>
+      <li><span>Sekunder</span><p>${esc(D.secondary)}</p></li>
+    </ol>
+    <div class="freq"><strong>${esc(D.frequency_short)}</strong><p>${esc(D.frequency)}</p></div>
+    ${D.rationale?`<p class="why">${esc(D.rationale)}</p>`:""}
+    ${D.avoid.length?`<p class="avoid"><b>Elakkan:</b> ${D.avoid.map(esc).join("; ")}.</p>`:""}
+  </section>
+  ${r.caveats?`<p class="cav">${esc(r.caveats)}</p>`:""}
+  <section class="noteBox"><div class="nh"><h2>Catatan klinikal</h2><button class="ghost" id="copy">Salin</button></div><textarea id="note" rows="11" aria-label="Catatan klinikal"></textarea></section>
+  <div class="after">${r.source==="ai"?`<button class="ghost" id="edit">Ubah dapatan &amp; kira semula</button>`:""}</div>`;
+  $("note").value=noteText(r,c);
+}
+
+const status=(msg,kind)=>{const s=$("status");if(!msg){s.hidden=true;return;}s.hidden=false;s.className="status"+(kind?" "+kind:"");s.textContent=msg;};
+const narrow=()=>matchMedia("(max-width:900px)").matches;
+
+const hist=[];
+function remember(r,c,label,thumb){
+  hist.unshift({r,c,label,thumb,time:new Date().toLocaleTimeString("ms-MY",{hour:"2-digit",minute:"2-digit"})});
+  $("hist").hidden=false;
+  $("histRow").innerHTML=hist.map((h,i)=>`<button class="hb" data-i="${i}">${h.thumb?`<img src="${h.thumb}" alt="">`:`<span class="ph">M</span>`}<span>${esc(h.time)}${h.c.loc?" · "+esc(h.c.loc):""}<br>${h.r.source==="ai"?"AI":"Manual"} · ${esc(INF[h.r.infection.level])}</span></button>`).join("");
+}
+$("histRow").addEventListener("click",e=>{const b=e.target.closest(".hb");if(!b)return;const h=hist[+b.dataset.i];if(h)render(h.r,h.c,h.label);});
+
+$("result").addEventListener("click",async e=>{
+  if(e.target.id==="copy"){
+    const ta=$("note");
+    try{await navigator.clipboard.writeText(ta.value);e.target.textContent="Disalin";}
+    catch(err){ta.focus();ta.select();e.target.textContent="Pilih & salin";}
+    setTimeout(()=>{if(e.target.isConnected)e.target.textContent="Salin"},2000);
+  }
+  if(e.target.id==="edit"&&shown){
+    const r=shown.r;
+    TIS.forEach(([k])=>$("t_"+k).value=r.tissue[k]);sliderSum();
+    $("exu").value=r.moisture.exudate;$("peri").value=r.moisture.periwound;$("edge").value=r.edge.status;
+    setMode("man");$("manBox").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+});
+
+/* Images */
+let files=[],thumbURLs=[],maxImg=3;
+function setFiles(list){
+  const all=[...list].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
+  if(!all.length)return;
+  thumbURLs.forEach(u=>URL.revokeObjectURL(u));
+  files=all.slice(0,maxImg);
+  thumbURLs=files.map(f=>URL.createObjectURL(f));
+  $("thumbs").innerHTML=thumbURLs.map(u=>`<img src="${u}" alt="Gambar luka dipilih">`).join("");
+  status(all.length>files.length?`Hanya ${maxImg} gambar digunakan setiap analisis.`:"");
+}
+$("file").addEventListener("change",e=>setFiles(e.target.files));
+$("cam").addEventListener("change",e=>setFiles(e.target.files));
+const drop=$("drop");
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,()=>drop.classList.remove("over")));
+drop.addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)setFiles(e.dataTransfer.files);});
+
+/* Anthropic API (installed phone app) */
+async function toB64(file){
+  let bmp;
+  try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"});}catch(e){throw {code:"image_rejected"};}
+  const s=Math.min(1,1568/Math.max(bmp.width,bmp.height));
+  const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);
+  cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85));
+  if(!blob)throw {code:"image_rejected"};
+  const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(blob);});
+  return String(url).split(",")[1];
+}
+function parseJSON(t){
+  try{return JSON.parse(t)}catch(e){}
+  const m=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(m){try{return JSON.parse(m[1])}catch(e){}}
+  const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  throw {code:"invalid_json"};
+}
+async function callAPI(text,imgs,signal){
+  const content=[];
+  for(const f of imgs)content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await toB64(f)}});
+  content.push({type:"text",text});
+  const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal,headers:{"content-type":"application/json","x-api-key":ls.get(K_API),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:$("model").value,max_tokens:4000,messages:[{role:"user",content}]})});
+  if(!res.ok){
+    let msg="";try{const j=await res.json();msg=(j.error&&j.error.message)||"";}catch(e){}
+    throw {code:res.status===401||res.status===403?"bad_key":res.status===429?"rate_limited":res.status>=500?"upstream_error":"api_error",message:msg};
+  }
+  const j=await res.json();
+  return parseJSON((j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(""));
+}
+
+/* Modes and AI providers */
+let mode="ai",aiState="loading",provider=null,sample=null,ctl=null;
+const inClaude=!!(window.claude&&window.claude.use);
+const setAINote=m=>{$("aiNote").hidden=!m;$("aiNote").textContent=m||"";};
+function setMode(m){
+  mode=m;
+  $("mAi").classList.toggle("on",m==="ai");$("mMan").classList.toggle("on",m==="man");
+  $("mAi").setAttribute("aria-selected",m==="ai");$("mMan").setAttribute("aria-selected",m==="man");
+  $("aiBox").hidden=m!=="ai";$("manBox").hidden=m!=="man";
+  $("go").textContent=m==="ai"?"Analisis luka":"Kira cadangan";
+}
+$("mAi").addEventListener("click",()=>{if(aiState!=="off")setMode("ai")});
+$("mMan").addEventListener("click",()=>setMode("man"));
+function disableAI(msg){aiState="off";$("mAi").disabled=true;setAINote(msg);setMode("man");}
+function refreshAI(){
+  if(provider!=="api")return;
+  if(!navigator.onLine)setAINote("Tiada internet. Analisis gambar AI tidak tersedia; penilaian manual berfungsi offline.");
+  else if(!ls.get(K_API))setAINote("Untuk analisis gambar AI, masukkan kunci API dalam Tetapan AI di bawah. Penilaian manual berfungsi tanpa kunci dan tanpa internet.");
+  else setAINote("");
+  $("apiKey").placeholder=ls.get(K_API)?"Kunci disimpan (taip untuk tukar)":"sk-ant-…";
+}
+$("saveKey").addEventListener("click",()=>{
+  const v=$("apiKey").value.trim();
+  if(v)ls.set(K_API,v);
+  ls.set(K_MODEL,$("model").value);$("apiKey").value="";
+  $("keyMsg").textContent=ls.get(K_API)?"Disimpan dalam peranti ini.":"Tiada kunci disimpan.";refreshAI();
+});
+$("clearKey").addEventListener("click",()=>{ls.set(K_API,"");$("apiKey").value="";$("keyMsg").textContent="Kunci dipadam daripada peranti ini.";refreshAI();});
+$("model").addEventListener("change",()=>ls.set(K_MODEL,$("model").value));
+
+const ERR={rate_limited:"Terlalu banyak permintaan atau had penggunaan dicapai. Cuba lagi sebentar lagi.",session_expired:"Sesi tamat. Sila log masuk semula ke Claude.",image_rejected:"Gambar tidak dapat dibaca. Guna JPG atau PNG.",refused:"Gambar ini tidak dapat dianalisis. Cuba gambar lain.",empty_completion:"Tiada jawapan diterima. Cuba lagi.",invalid_json:"Jawapan AI tidak lengkap. Tekan Analisis luka sekali lagi.",prompt_too_large:"Maklumat terlalu panjang. Ringkaskan butiran.",bad_key:"Kunci API tidak sah atau tiada akses. Semak dalam Tetapan AI."};
+const OFF=["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed","images_unavailable"];
+
+async function analyse(){
+  const c=ctx();
+  if(mode==="man"){const r=rules(c,manFind());render(r,c,"Penilaian manual"+(c.loc?" · "+c.loc:""));remember(r,c,"Penilaian manual",null);status("");if(narrow())$("result").scrollIntoView({behavior:"smooth"});return;}
+  if(aiState==="loading"){status("Sedang menyambung. Cuba sebentar lagi.");return;}
+  if(provider==="api"){
+    if(!navigator.onLine){status("Tiada internet. Guna penilaian manual, atau cuba lagi bila ada sambungan.","warn");return;}
+    if(!ls.get(K_API)){status("Masukkan kunci API Anthropic dalam Tetapan AI dahulu.","warn");$("aiSet").open=true;$("aiSet").scrollIntoView({behavior:"smooth",block:"center"});return;}
+  }
+  if(!files.length){status("Pilih atau ambil sekurang-kurangnya satu gambar luka dahulu.","warn");return;}
+  ctl=new AbortController();
+  $("go").disabled=true;$("stop").hidden=false;
+  status("Menganalisis gambar luka… biasanya 20 hingga 60 saat.","busy");
+  if(narrow())$("status").scrollIntoView({behavior:"smooth"});
+  const thumb=thumbURLs[0];
+  try{
+    const raw=provider==="claude"
+      ?await sample.json(prompt(c),{images:files,signal:ctl.signal,onText:({text})=>status(`Menyediakan laporan TIME… (${text.length} aksara)`,"busy")})
+      :await callAPI(prompt(c),files,ctl.signal);
+    const r=fromAI(raw,c);
+    if(!r.is_wound){status(r.caveats||"Gambar tidak dapat dinilai sebagai luka. Cuba gambar lain.","warn");return;}
+    status("");
+    const label="Analisis gambar AI"+(c.loc?" · "+c.loc:"");
+    render(r,c,label);remember(r,c,label,thumb);
+  }catch(e){
+    const code=e&&e.code;
+    if(code==="cancelled"||(e&&e.name==="AbortError"))status("Analisis dihentikan.");
+    else if(OFF.includes(code)){disableAI("Analisis gambar AI tidak dibenarkan dalam paparan ini. Guna penilaian manual.");status("");}
+    else if(code==="api_error")status("Ralat API: "+(e.message||"permintaan ditolak")+".","warn");
+    else if(e&&e.name==="TypeError")status("Sambungan gagal. Semak internet dan cuba lagi.","warn");
+    else status(ERR[code]||"Sambungan terganggu. Tekan Analisis luka untuk cuba lagi.","warn");
+  }finally{$("go").disabled=false;$("stop").hidden=true;ctl=null;}
+}
+$("go").addEventListener("click",analyse);
+$("stop").addEventListener("click",()=>ctl&&ctl.abort());
+
+/* Opening example: the TIME example (slough 40%, granulation 60%) worked through the rules */
+const exC={age:72,sex:"Perempuan",dx:"Strok (CVA), terlantar",cause:"Baring lama di katil",type:TYPES[1],loc:"Sakrum",size:"5 × 4 × 0.5",dur:"2–4 minggu",signs:new Set(["ery","swell"]),hx:new Set(["immob"]),form:checked("fm"),freq:$("freq").value,freqLabel:lab(FREQ,$("freq").value)};
+render(rules(exC,EX_F),exC,"Contoh penilaian, bukan pesakit sebenar");
+
+/* Start-up: Claude viewer uses Claude directly; the installed app uses an API key */
+(async()=>{
+  if(inClaude){
+    provider="claude";
+    try{sample=await window.claude.use("sample");}catch(e){sample=null;}
+    const lim=sample?await sample.limits().catch(()=>null):null;
+    if(!sample||!lim||!lim.images){disableAI("Analisis gambar AI tidak tersedia dalam paparan ini. Guna penilaian manual.");return;}
+    aiState="ok";maxImg=Math.max(1,Math.min(3,lim.images.maxCount||1));
+  }else{
+    provider="api";aiState="ok";$("aiSet").hidden=false;refreshAI();
+    addEventListener("online",refreshAI);addEventListener("offline",refreshAI);
+  }
+})();
+
+/* Installable app: offline cache and install button */
+if(!inClaude&&"serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+  addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+let deferred=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;$("install").hidden=false;});
+addEventListener("appinstalled",()=>{$("install").hidden=true;});
+$("install").addEventListener("click",async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice;}catch(e){}deferred=null;$("install").hidden=true;});
+if(!inClaude&&/iphone|ipad|ipod/i.test(navigator.userAgent)&&!navigator.standalone)$("iosHint").hidden=false;
+}
+</script>
+</body>
+</html>
